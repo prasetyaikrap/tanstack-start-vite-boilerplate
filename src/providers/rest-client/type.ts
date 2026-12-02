@@ -13,7 +13,7 @@ export type RestRoute = {
 	method: RestRouteMethod;
 	summary?: string;
 	params?: z.ZodObject;
-	payload?: z.ZodObject;
+	payload?: z.ZodObject | z.ZodType<FormData>;
 	query?: z.ZodObject;
 	response: {
 		[key: number]: z.ZodType | Blob | string | HTTPError;

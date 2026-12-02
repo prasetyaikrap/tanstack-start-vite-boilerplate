@@ -1,4 +1,5 @@
 import { Button, HStack } from "@chakra-ui/react";
+import { Fragment } from "react";
 import type { TableActions } from "./type";
 
 type ActionSectionProps = {
@@ -12,7 +13,9 @@ export function ActionSection({ actions }: ActionSectionProps) {
 		<HStack>
 			{actions.map((act) =>
 				act.cell ? (
-					act.cell({ key: act.name, id: act.name, ...act.buttonProps })
+					<Fragment key={act.name}>
+						{act.cell({ id: act.name, ...act.buttonProps })}
+					</Fragment>
 				) : (
 					<Button
 						key={act.name}

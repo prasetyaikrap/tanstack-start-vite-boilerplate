@@ -1,13 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Showcase } from "@/components/showcase";
 
 export const Route = createFileRoute("/")({
-	component: App,
+	component: Showcase,
 });
-
-function App() {
-	return (
-		<div>
-			<div>Welcome to the TanStack React Router Vite Boilerplate!</div>
-		</div>
-	);
-}

@@ -102,7 +102,7 @@ export default function Filters<TTableProps extends BaseRecord = BaseRecord>({
 	};
 
 	const [defaultValues] = useState<Record<string, any>>(() => {
-		const filterState = reactTable.getState().columnFilters;
+		const filterState = reactTable.state.columnFilters;
 		const defaultFilters = generateDefaultValues(filterState);
 		return defaultFilters;
 	});
@@ -120,11 +120,8 @@ export default function Filters<TTableProps extends BaseRecord = BaseRecord>({
 	};
 
 	const onSubmit = (data: Record<string, any>) => {
-		const permanentField = reactTable
-			.getState()
-			.columnFilters.filter(
-				(filter: ExtendedColumnFilter) => filter.is_permanent,
-			)
+		const permanentField = reactTable.state.columnFilters
+			.filter((filter: ExtendedColumnFilter) => filter.is_permanent)
 			.map((f) => f.id);
 		const filterState: ExtendedColumnFilter[] = Object.entries(data).reduce(
 			(res, curr) => {

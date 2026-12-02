@@ -4,30 +4,35 @@ import { useMemo } from "react";
 import { useRouteContext } from "@/hooks/useRouteContext";
 import { AuthProvider } from "@/providers/authentications";
 import { dataProviders } from "@/providers/data";
-import { menus } from "@/providers/menus";
+import type { MenuProvider } from "@/providers/menus/type";
 import { RBACProvider } from "@/providers/rbac";
 import { ResourceContext, type ResourceContextType } from "./context";
 
 type ResourceProviderProps = {
 	children: React.ReactNode;
+	menuProvider?: MenuProvider[];
 };
 
-export default function ResourceProvider({ children }: ResourceProviderProps) {
-	const { authState } = useRouteContext();
+export default function ResourceProvider({
+	children,
+	menuProvider = [],
+}: ResourceProviderProps) {
+	const { authState, rbacScope } = useRouteContext();
 
 	const value: ResourceContextType = useMemo(() => {
 		const authProvider = new AuthProvider();
 		const rbacProvider = new RBACProvider({
 			userInfo: authState?.user || null,
+			params: rbacScope,
 		});
 
 		return {
 			authProvider,
 			dataProvider: dataProviders,
-			menuProvider: menus,
+			menuProvider,
 			rbacProvider,
 		};
-	}, [authState]);
+	}, [authState, rbacScope, menuProvider]);
 
 	return (
 		<ResourceContext.Provider value={value}>

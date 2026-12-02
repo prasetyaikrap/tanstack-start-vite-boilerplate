@@ -1,7 +1,7 @@
 import { useRouteContext } from "./useRouteContext";
 
 export function useUserIdentity() {
-  const { authState } = useRouteContext();
+	const { authState } = useRouteContext();
 
-  return { userIdentity: authState?.user };
+	return { userIdentity: authState?.user };
 }

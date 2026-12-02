@@ -15,7 +15,9 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Z_INDEX_LEVEL } from "@/configs/constants";
 import { useMenu } from "@/hooks/useMenu";
+import { usePermission } from "@/hooks/usePermission";
 import { useSidebarCollapse } from "@/hooks/useSidebarCollapse";
 import { CanAccess } from "./can-access";
 
@@ -49,7 +51,9 @@ export default function AdminLayout({
 				toggleCollapsed={toggleCollapsed}
 				group={group}
 			/>
-			<Container p="16px">{children}</Container>
+			<Container maxW="full" p="16px">
+				{children}
+			</Container>
 		</Stack>
 	);
 }
@@ -66,6 +70,7 @@ function Header({ collapsed }: HeaderProps) {
 	return (
 		<Stack
 			position="fixed"
+			zIndex={Z_INDEX_LEVEL.LAYOUT}
 			top="0"
 			left={collapsed ? "90px" : "250px"}
 			direction="row"
@@ -107,6 +112,7 @@ function Sidebar({
 	return (
 		<Stack
 			position="fixed"
+			zIndex={Z_INDEX_LEVEL.LAYOUT}
 			top="0"
 			left="0"
 			width={collapsed ? "90px" : "250px"}
@@ -140,7 +146,7 @@ function Sidebar({
 				transition="all ease .5s"
 			>
 				<ChakraLink asChild display="flex" variant="plain">
-					<Link to="/" target="_blank">
+					<Link to="/">
 						<Image
 							src="/logo-app.png"
 							alt="Tanstack Start"
@@ -192,6 +198,7 @@ function MenuItem({
 	toggleCollapsed,
 	parents = [],
 }: MenuItemProps) {
+	const { rbacProvider } = usePermission();
 	const { selectedKey, defaultOpenKeys, pathParams } = menuProps;
 	const fontSize = "1rem";
 	const isSelected = selectedKey.includes(item.key);
@@ -199,7 +206,12 @@ function MenuItem({
 
 	if (hasChildren) {
 		return (
-			<CanAccess key={item.name} permissions={item.permissions || []}>
+			<CanAccess
+				key={item.name}
+				can={
+					item.permissions.length === 0 || rbacProvider.canAny(item.permissions)
+				}
+			>
 				<Accordion.Root
 					key={item.name}
 					variant="plain"
@@ -212,7 +224,7 @@ function MenuItem({
 							p="10px 20px"
 							cursor="pointer"
 							bgColor={isSelected ? "blue.50" : "transparent"}
-							_hover={{ bgColor: "blue.50" }}
+							_hover={{ bgColor: "blue.50", _dark: { bgColor: "blue.800" } }}
 							onClick={() => {
 								if (collapsed) toggleCollapsed(false);
 							}}
@@ -251,7 +263,12 @@ function MenuItem({
 	}
 
 	return (
-		<CanAccess key={item.name} permissions={item.permissions || []}>
+		<CanAccess
+			key={item.name}
+			can={
+				item.permissions.length === 0 || rbacProvider.canAny(item.permissions)
+			}
+		>
 			<LinkBox
 				key={item.name}
 				display="flex"
@@ -262,7 +279,7 @@ function MenuItem({
 				fontSize={fontSize}
 				justifyContent={collapsed ? "center" : "start"}
 				bgColor={isSelected ? "blue.50" : "transparent"}
-				_hover={{ bgColor: "blue.50" }}
+				_hover={{ bgColor: "blue.50", _dark: { bgColor: "blue.800" } }}
 				transition="all ease .5s"
 				cursor="pointer"
 				onClick={() => {

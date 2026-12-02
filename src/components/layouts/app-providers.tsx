@@ -1,7 +1,10 @@
 import { Container } from "@chakra-ui/react";
 import type { ReactNode } from "react";
+import { Toaster } from "@/components/ui/toaster";
 import ResourceProvider from "@/contexts/resource-provider";
+import { menus } from "@/providers/menus";
 import { usePersistedStoresHydration } from "@/providers/zustand";
+import { NavigationProgress } from "./navigation-progress";
 import { UISystemProvider } from "./ui-system-provider";
 
 type AppProvidersProps = {
@@ -15,8 +18,9 @@ export default function AppProviders({
 	usePersistedStoresHydration();
 
 	return (
-		<ResourceProvider>
+		<ResourceProvider menuProvider={menus}>
 			<UISystemProvider>
+				<NavigationProgress />
 				<Container
 					minHeight="100vh"
 					maxWidth="2560px"
@@ -28,6 +32,7 @@ export default function AppProviders({
 				>
 					{children}
 				</Container>
+				<Toaster />
 			</UISystemProvider>
 		</ResourceProvider>
 	);

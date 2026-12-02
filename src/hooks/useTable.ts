@@ -1,12 +1,20 @@
 import type { UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import {
-	getCoreRowModel,
-	getFilteredRowModel,
-	getSortedRowModel,
-	type Table,
+	columnFilteringFeature,
+	columnSizingFeature,
+	columnVisibilityFeature,
+	createFilteredRowModel,
+	createPaginatedRowModel,
+	createSortedRowModel,
+	filterFn_includesString,
+	type ReactTable,
+	rowPaginationFeature,
+	rowSortingFeature,
+	sortFn_alphanumeric,
 	type TableOptions,
-	useReactTable,
+	tableFeatures,
+	useTable as useReactTable,
 } from "@tanstack/react-table";
 import { isEqual, isNull, isUndefined } from "lodash";
 import { useEffect, useState } from "react";
@@ -27,10 +35,31 @@ import type {
 import { useIsFirstRender } from "./useFirstRender";
 import { useList } from "./useList";
 
+// The features every table of the app registers: client or server filtering, sorting and pagination
+export const tableFeaturesConfig = tableFeatures({
+	columnFilteringFeature,
+	columnSizingFeature,
+	columnVisibilityFeature,
+	rowSortingFeature,
+	rowPaginationFeature,
+	filteredRowModel: createFilteredRowModel(),
+	sortedRowModel: createSortedRowModel(),
+	paginatedRowModel: createPaginatedRowModel(),
+	filterFns: { includesString: filterFn_includesString },
+	sortFns: { alphanumeric: sortFn_alphanumeric },
+});
+
+export type AppTableFeatures = typeof tableFeaturesConfig;
+
+type AppTableOptions<TData extends BaseRecord> = TableOptions<
+	AppTableFeatures,
+	TData
+>;
+
 export type UseTableProps<TQueryFnData extends BaseRecord = BaseRecord> = {
 	providers: ProviderProps<TQueryFnData>;
-} & Pick<TableOptions<TQueryFnData>, "columns"> &
-	Partial<Omit<TableOptions<TQueryFnData>, "columns">>;
+} & Pick<AppTableOptions<TQueryFnData>, "columns"> &
+	Partial<Omit<AppTableOptions<TQueryFnData>, "columns" | "features">>;
 
 type ExtractResourceKeys<T> = T extends DataProvider<infer R> ? R : never;
 type BaseQueryKey = {
@@ -83,7 +112,7 @@ export type UseTableReturnType<
 	TQueryFnData extends BaseRecord = BaseRecord,
 	TError extends QueryError = QueryError,
 > = {
-	reactTable: Table<TQueryFnData>;
+	reactTable: ReactTable<AppTableFeatures, TQueryFnData>;
 	core: {
 		tableQuery: UseQueryResult<QueryData<TQueryFnData>, TError>;
 		result: {
@@ -255,11 +284,9 @@ export function useTable<TQueryFnData extends BaseRecord = BaseRecord>({
 		},
 	});
 
-	const reactTableProps = useReactTable<TQueryFnData>({
+	const reactTableProps = useReactTable<AppTableFeatures, TQueryFnData>({
+		features: tableFeaturesConfig,
 		data: queryResult.data?.data ?? (fallbackEmptyArray as TQueryFnData[]),
-		getCoreRowModel: getCoreRowModel(),
-		getSortedRowModel: isServerSide ? undefined : getSortedRowModel(),
-		getFilteredRowModel: isServerSide ? undefined : getFilteredRowModel(),
 		initialState: {
 			pagination: {
 				pageIndex: (pagination.currentPage || 1) - 1,
@@ -284,12 +311,12 @@ export function useTable<TQueryFnData extends BaseRecord = BaseRecord>({
 		...reactTableOptions,
 	});
 
-	const { state, columns } = reactTableProps.options;
+	const { columns } = reactTableProps.options;
 	const {
 		pagination: reactTablePagination,
 		sorting: reactTableSorting,
 		columnFilters,
-	} = state;
+	} = reactTableProps.state;
 
 	const { pageIndex, pageSize } = reactTablePagination ?? {};
 

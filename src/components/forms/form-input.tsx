@@ -9,10 +9,15 @@ import { useEffect, useState } from "react";
 import type { FieldValues } from "react-hook-form";
 import type { BaseFormInputProps } from "./types";
 
+// Input types whose caret can be set; the others (number, email) throw on setSelectionRange
+const SELECTABLE_TYPES = new Set(["text", "search", "url", "tel", "password"]);
+
+// `transform` rewrites the typed value before it reaches the form (e.g. uppercase, strip spaces)
 type FormInputProps<TFieldValues extends FieldValues = FieldValues> = {
 	inputProps?: InputProps;
 	inputGroupProps?: Omit<React.ComponentProps<typeof InputGroup>, "children">;
 	onValueChange?: (value: string) => void;
+	transform?: (value: string) => string;
 } & BaseFormInputProps<TFieldValues, any, TFieldValues>;
 
 export function FormInput<TFieldValues extends FieldValues = FieldValues>({
@@ -21,6 +26,7 @@ export function FormInput<TFieldValues extends FieldValues = FieldValues>({
 	formProps,
 	floatingLabel = false,
 	onValueChange,
+	transform,
 	inputProps,
 	inputGroupProps,
 	labelProps,
@@ -32,6 +38,8 @@ export function FormInput<TFieldValues extends FieldValues = FieldValues>({
 		watch,
 	} = formProps;
 
+	const { onChange, ...registerProps } = register(id);
+	const { onChange: inputOnChange, ...restInputProps } = inputProps ?? {};
 	const fieldValue = watch(id) as string;
 	const [focused, setFocused] = useState(false);
 	const shouldFloat = (fieldValue ?? "").length > 0 || focused;
@@ -67,7 +75,28 @@ export function FormInput<TFieldValues extends FieldValues = FieldValues>({
 			)}
 			<InputGroup {...inputGroupProps}>
 				<Input
-					{...register(id)}
+					{...registerProps}
+					onChange={(e) => {
+						if (transform) {
+							const { selectionStart, selectionEnd, type } = e.target;
+							const value = e.target.value;
+							const transformed = transform(value);
+							const shift = value.length - transformed.length;
+							e.target.value = transformed;
+							if (SELECTABLE_TYPES.has(type)) {
+								e.target.setSelectionRange(
+									selectionStart === null
+										? null
+										: Math.max(0, selectionStart - shift),
+									selectionEnd === null
+										? null
+										: Math.max(0, selectionEnd - shift),
+								);
+							}
+						}
+						onChange(e);
+						inputOnChange?.(e);
+					}}
 					data-float={shouldFloat || undefined}
 					onFocus={() => {
 						setFocused(true);
@@ -76,7 +105,7 @@ export function FormInput<TFieldValues extends FieldValues = FieldValues>({
 						setFocused(false);
 					}}
 					data-testid={`input_${id}`}
-					{...inputProps}
+					{...restInputProps}
 				/>
 			</InputGroup>
 

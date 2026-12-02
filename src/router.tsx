@@ -1,5 +1,6 @@
 import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
+import { PageSkeleton } from "@/components/layouts/page-skeleton";
 import * as TanstackQuery from "@/providers/tanstack-query/root-provider";
 
 // Import the generated route tree
@@ -13,6 +14,9 @@ export const getRouter = () => {
 		routeTree,
 		context: { ...rqContext },
 		defaultPreload: "intent",
+		defaultPendingComponent: PageSkeleton,
+		defaultPendingMs: 200,
+		defaultPendingMinMs: 300,
 		Wrap: (props: { children: React.ReactNode }) => {
 			return (
 				<TanstackQuery.Provider {...rqContext}>

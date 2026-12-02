@@ -1,7 +1,13 @@
 import { Button, Center, HStack, Text, VStack } from "@chakra-ui/react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
-export function UnauthorizedLayout() {
+type UnauthorizedLayoutProps = {
+	homePath?: string;
+};
+
+export function UnauthorizedLayout({
+	homePath = "/",
+}: UnauthorizedLayoutProps) {
 	const router = useRouter();
 	const navigate = useNavigate();
 	return (
@@ -27,7 +33,7 @@ export function UnauthorizedLayout() {
 						Back to Previous Page
 					</Button>
 					<Button
-						onClick={() => navigate({ to: "/", replace: true })}
+						onClick={() => navigate({ to: homePath, replace: true })}
 						variant="outline"
 						colorScheme="blue"
 					>

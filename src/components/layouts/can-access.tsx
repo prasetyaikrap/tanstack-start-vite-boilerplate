@@ -1,21 +1,14 @@
 import type { ReactNode } from "react";
-import { usePermission } from "@/hooks/usePermission";
 
 type CanAccessProps = {
 	children: ReactNode;
-	permissions: string[];
+	can?: boolean;
 };
 
-export function CanAccess({ children, permissions }: CanAccessProps) {
-	const { rbacProvider } = usePermission();
-
-	if (permissions.length <= 0) {
-		return <>{children}</>;
-	}
-
-	if (!rbacProvider.hasPermission(permissions)) {
-		return null;
-	}
+// CanAccess renders its children when `can` is true (default). It is a plain
+// boolean gate; use <HasPermission> to check permissions
+export function CanAccess({ children, can = true }: CanAccessProps) {
+	if (!can) return null;
 
 	return <>{children}</>;
 }
