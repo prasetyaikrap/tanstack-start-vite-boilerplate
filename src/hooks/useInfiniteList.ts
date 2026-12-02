@@ -58,8 +58,10 @@ type QueryError = {
 	error?: unknown;
 };
 
+// `cursor` is set in cursor mode (meta.paginationMode: "cursor"): the page to load is named by the cursor the API gave
 type PageParam = {
 	page: number;
+	cursor?: string;
 };
 
 export type UseInfiniteListReturnType<
@@ -72,6 +74,9 @@ export type UseInfiniteListReturnType<
 	>;
 };
 
+// Loads a list page after page with fetchNextPage. Page mode (default) counts pages with metadata.current_page and
+// total_page. Cursor mode (meta: { paginationMode: "cursor" }) follows metadata.next_cursor, sending it to the data
+// provider as meta.cursor (none for the first page)
 export function useInfiniteList<
 	TQueryFnData extends BaseRecord = BaseRecord,
 	TError extends QueryError = QueryError,
@@ -126,23 +131,40 @@ export function useInfiniteList<
 					},
 					filters: filters,
 					sorters: sorters,
-					meta: { ...meta, signal },
+					meta: {
+						...meta,
+						...(pageParam.cursor ? { cursor: pageParam.cursor } : {}),
+						signal,
+					},
 				});
 				return { data: listData as TQueryFnData[], metadata };
 			} catch (error) {
 				return Promise.reject(error);
 			}
 		},
-		getNextPageParam: (lastPage) => {
+		getNextPageParam: (lastPage, allPages) => {
 			const { metadata } = lastPage;
+			if (meta?.paginationMode === "cursor") {
+				return metadata.next_cursor
+					? {
+							page: (pagination?.currentPage || 1) + allPages.length,
+							cursor: metadata.next_cursor,
+						}
+					: null;
+			}
 			const nextPage = metadata.current_page + 1;
 			if (nextPage > metadata.total_page) {
 				return null;
 			}
 			return { page: nextPage };
 		},
-		getPreviousPageParam: (firstPage) => {
+		getPreviousPageParam: (firstPage, _allPages, firstPageParam) => {
 			const { metadata } = firstPage;
+			if (meta?.paginationMode === "cursor") {
+				return metadata.prev_cursor
+					? { page: firstPageParam.page - 1, cursor: metadata.prev_cursor }
+					: null;
+			}
 			const previousPage = metadata.current_page - 1;
 			if (previousPage < 1) {
 				return null;

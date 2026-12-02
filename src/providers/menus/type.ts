@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { AppPermission } from "@/configs/permissions";
 
 type MenuRoutePath = string;
 
@@ -25,10 +26,10 @@ export interface MenuProvider {
 	 */
 	path?: MenuRoutePath;
 	/**
-	 * To set permissions for the resource, you can set the `permissions` property. This property is an array of strings that represent the permissions required to access the resource.
-	 * For example, if you want to restrict access to a resource to only users with the `admin` role, you can set the `permissions` property to `["admin"]`.
+	 * To set permissions for the resource, you can set the `permissions` property. This property is an array of `AppPermission` values; the resource is shown when the user holds at least one of them in the active scopes (none = always shown).
+	 * For example, if you want to restrict access to a resource to only users who can view the org, you can set the `permissions` property to `[APP_PERMISSION.ORG_VIEW]`.
 	 */
-	permissions?: string[];
+	permissions?: AppPermission[];
 }
 
 export interface KnownMenuMeta {

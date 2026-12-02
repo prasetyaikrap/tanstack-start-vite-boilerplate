@@ -6,9 +6,10 @@ import type {
 	RowData,
 } from "@tanstack/table-core";
 import type { CookieSerializeOptions } from "cookie-es";
-import type { CookieAttributes } from "node_modules/@types/js-cookie";
 import type { ReactNode } from "react";
+import type { AppTableFeatures } from "@/hooks/useTable";
 import type { ErrorDetail } from "@/providers/data/type";
+import type { RBACScope } from "@/providers/rbac/type";
 
 export type BaseKey = string | number;
 export type BaseRecord<T extends BaseKey = BaseKey> = {
@@ -52,7 +53,7 @@ export type ExtendedColumnDef<T extends RowData = RowData> = {
 	type?: "default" | "date" | "currency" | "number";
 	textAlign?: string;
 	format?: string;
-} & ColumnDef<T>;
+} & ColumnDef<AppTableFeatures, T>;
 
 export type AppError<TError = unknown> = {
 	type: string;
@@ -71,19 +72,30 @@ export type ExtendedSorting = {
 export type CookieType = {
 	name: string;
 	value: string;
-} & CookieAttributes;
+	domain?: string | undefined;
+	expires?: number | Date | undefined;
+	path?: string | undefined;
+	sameSite?: "strict" | "Strict" | "lax" | "Lax" | "none" | "None" | undefined;
+	secure?: boolean | undefined;
+};
 
 export type CookieTypeServer = {
 	name: string;
 	value: string;
 } & CookieSerializeOptions;
 
+// What the user may do: permissions held everywhere, plus permissions per scope (scope name → scope ID → permissions)
+export type UserAccess = {
+	global?: string[];
+	scopes?: Record<string, Record<string, string[]>>;
+};
+
 export type UserInfo = {
 	id: BaseKey;
 	email: string;
 	name: string;
 	avatar: string;
-	permissions: string[];
+	access: UserAccess;
 };
 
 export type AuthState = {
@@ -94,8 +106,8 @@ export type AuthState = {
 export type MyRouterContext = {
 	queryClient: QueryClient;
 
-	permissions: string[];
 	authState: AuthState;
+	rbacScope?: RBACScope;
 };
 
 // Shape of every rejected API call (see providers/data/handler.ts)
@@ -108,3 +120,16 @@ export type ApiError = {
 };
 
 export type MutationError = ApiError;
+
+// Sidebar/header menu group, declared per route via `staticData.appGroup`; projects extend the union
+export type AppGroup = "default";
+
+// Page shell: "default" = admin layout (sidebar + header), "fullscreen" = the page alone
+export type RouteLayout = "default" | "fullscreen";
+
+declare module "@tanstack/react-router" {
+	interface StaticDataRouteOption {
+		appGroup?: AppGroup;
+		layout?: RouteLayout;
+	}
+}

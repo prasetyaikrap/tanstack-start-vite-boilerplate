@@ -7,7 +7,6 @@ export function getContext(): MyRouterContext {
 	return {
 		queryClient,
 
-		permissions: [],
 		authState: {
 			isAuthenticated: false,
 		},

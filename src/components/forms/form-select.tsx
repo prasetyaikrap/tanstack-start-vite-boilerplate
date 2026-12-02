@@ -11,7 +11,7 @@ import {
 	Stack,
 	Text,
 } from "@chakra-ui/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { type Control, Controller, type FieldValues } from "react-hook-form";
 import { PortalWrapper } from "@/components/ui/portal-wrapper";
 import type { BaseSelectOptions } from "@/types";
@@ -50,7 +50,9 @@ export function FormSelect<TFieldValues extends FieldValues = FieldValues>({
 		control,
 		formState: { errors, defaultValues },
 	} = formProps;
-	const [initialOptions] = useState<BaseSelectOptions[]>(() => {
+	// Follows the options prop, so options loaded after the field mounts (e.g. from a query) show up. Default values
+	// missing from the options are kept as options, so their labels still show
+	const currentOptions = useMemo<BaseSelectOptions[]>(() => {
 		if (!defaultValues?.[id] || !Array.isArray(defaultValues?.[id]))
 			return options;
 		const currentValues = defaultValues?.[id] as BaseSelectOptions[];
@@ -58,18 +60,22 @@ export function FormSelect<TFieldValues extends FieldValues = FieldValues>({
 			(opt) => !options.some((o) => o.value === opt.value),
 		);
 		return [...options, ...optionsFromFormValue];
-	});
+	}, [options, defaultValues, id]);
 
-	const selectOptions = createListCollection({
-		items: initialOptions.map((opt) => ({
-			value: opt.value,
-			label: opt.label,
-			description: opt.description || "",
-			Icon: opt.Icon,
-			group: opt.meta?.group,
-			item: opt,
-		})),
-	});
+	const selectOptions = useMemo(
+		() =>
+			createListCollection({
+				items: currentOptions.map((opt) => ({
+					value: opt.value,
+					label: opt.label,
+					description: opt.description || "",
+					Icon: opt.Icon,
+					group: opt.meta?.group,
+					item: opt,
+				})),
+			}),
+		[currentOptions],
+	);
 
 	const isEmpty = !loading && selectOptions.items.length <= 0;
 	const isExist = !loading && selectOptions.items.length > 0;

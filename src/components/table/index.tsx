@@ -22,7 +22,7 @@ import { CellRender } from "./cell";
 import { ColumnSorter } from "./column-sorter";
 import Filters from "./filter";
 import { LoadingState } from "./loading";
-import type { TableProps } from "./type";
+import type { ColumnButtonProps, TableProps } from "./type";
 
 export default function Table<T extends BaseRecord = BaseRecord>({
 	id = "default",
@@ -32,20 +32,21 @@ export default function Table<T extends BaseRecord = BaseRecord>({
 	chakra,
 	core,
 	reactTable,
+	variant = "default",
+	hidePagination = false,
 }: TableProps<T>) {
 	const {
 		getHeaderGroups,
-		getPaginationRowModel,
-		getState,
+		getPaginatedRowModel,
 		getCoreRowModel,
 		setPageIndex,
 		setPageSize,
 	} = reactTable;
 
 	const headerGroups = getHeaderGroups();
-	const rowData = getPaginationRowModel().rows;
+	const rowData = getPaginatedRowModel().rows;
 
-	const tableState = getState();
+	const tableState = reactTable.state;
 	const refineMetadata = core?.tableQuery?.data?.metadata;
 
 	const manualTotal = getCoreRowModel().rows.length;
@@ -133,172 +134,194 @@ export default function Table<T extends BaseRecord = BaseRecord>({
 		return Title;
 	}, [Title]);
 
+	const isPlain = variant === "plain";
 	const renderCardHeader = Title || actions.length > 0;
+
+	const header = renderCardHeader && (
+		<>
+			<HStack w="full" justifyContent="space-between">
+				<RenderTitle />
+				<ActionSection actions={actions} />
+			</HStack>
+			{!isPlain && <Separator w="full" colorPalette="teal" />}
+		</>
+	);
+
+	const content = (
+		<>
+			<ChakraTable.ScrollArea position="relative" w="full" minH="200px">
+				{(tableConfig.isLoading || tableConfig.isFetching) && <LoadingState />}
+				<ChakraTable.Root
+					data-testid={`component_table-${id}`}
+					variant={isPlain ? "line" : "outline"}
+					w="full"
+					interactive
+					{...chakra?.tableRootProps}
+				>
+					<ChakraTable.Header
+						bgColor={isPlain ? undefined : "white"}
+						_dark={isPlain ? undefined : { bgColor: "teal.100" }}
+					>
+						{headerGroups.map((headerGroup) => {
+							return (
+								<ChakraTable.Row
+									key={headerGroup.id}
+									id={headerGroup.id}
+									data-testid={`table-header_row_${headerGroup.id}`}
+								>
+									{headerGroup.headers.map((header) => {
+										return (
+											<ChakraTable.ColumnHeader
+												key={header.id}
+												id={header.id}
+												minW={header.column.columnDef.minSize}
+												maxW={header.column.columnDef.maxSize}
+												w={header.column.columnDef.size}
+												bg={isPlain ? "bg.subtle" : "teal.100"}
+												color={isPlain ? "fg.muted" : "teal.900"}
+												fontWeight={isPlain ? "medium" : undefined}
+												borderColor={isPlain ? "border" : "gray.200"}
+												data-testid={`table-header_${header.column.id}`}
+												_dark={
+													isPlain
+														? undefined
+														: { bg: "gray.900", color: "white" }
+												}
+											>
+												<HStack justifyContent="space-between">
+													<Text
+														w="full"
+														textAlign={
+															(header.column.columnDef as ExtendedColumnDef)
+																.textAlign ?? "left"
+														}
+														data-testid={`text_${header.column.id}`}
+													>
+														{flexRender(
+															header.column.columnDef.header,
+															header.getContext(),
+														)}
+													</Text>
+													<ColumnSorter
+														column={
+															header.column as ColumnButtonProps["column"]
+														}
+													/>
+												</HStack>
+											</ChakraTable.ColumnHeader>
+										);
+									})}
+								</ChakraTable.Row>
+							);
+						})}
+					</ChakraTable.Header>
+
+					<ChakraTable.Body position="relative">
+						{tableConfig.isDataEmpty && (
+							<ChakraTable.Row
+								id={`empty-state-row`}
+								data-testid={`table-body-row_empty-state-row`}
+							>
+								<ChakraTable.Cell
+									colSpan={headerGroups[0]?.headers.length || 1}
+									textAlign="center"
+								>
+									<EmptyStateComponent />
+								</ChakraTable.Cell>
+							</ChakraTable.Row>
+						)}
+						{tableConfig.isDataExist &&
+							rowData.map((row) => {
+								return (
+									<ChakraTable.Row
+										key={row.id}
+										id={row.id}
+										data-testid={`table-body-row_${row.id}`}
+									>
+										{row.getVisibleCells().map((cell) => {
+											return (
+												<ChakraTable.Cell
+													color="blackAlpha.800"
+													_dark={{ color: "white" }}
+													key={cell.id}
+													id={cell.id}
+													data-testid={`table-body-row_${cell.id}`}
+												>
+													<CellRender cell={cell} />
+												</ChakraTable.Cell>
+											);
+										})}
+									</ChakraTable.Row>
+								);
+							})}
+					</ChakraTable.Body>
+				</ChakraTable.Root>
+			</ChakraTable.ScrollArea>
+			{!hidePagination && (
+				<HStack w="full" mt="1em" justifyContent="space-between">
+					<Box />
+					<Pagination.Root
+						count={tableConfig.total}
+						pageSize={tableConfig.pageSize}
+						page={tableConfig.current}
+					>
+						<ButtonGroup attached variant="ghost" size="sm" wrap="wrap">
+							<Pagination.PrevTrigger asChild>
+								<IconButton
+									data-testid={`btn_prev-pagination-table-${id}`}
+									onClick={() =>
+										tableConfig.setCurrent(tableConfig.current - 1)
+									}
+								>
+									<ChevronLeft />
+								</IconButton>
+							</Pagination.PrevTrigger>
+
+							<Pagination.Items
+								render={(page) => (
+									<IconButton
+										data-testid={`btn_current-pagination-${id}-${page.value}`}
+										variant={{ base: "ghost", _selected: "outline" }}
+										onClick={() => tableConfig.setCurrent(page.value)}
+									>
+										{page.value}
+									</IconButton>
+								)}
+							/>
+
+							<Pagination.NextTrigger asChild>
+								<IconButton
+									data-testid={`btn_next-pagination-table-${id}`}
+									onClick={() =>
+										tableConfig.setCurrent(tableConfig.current + 1)
+									}
+								>
+									<ChevronRight />
+								</IconButton>
+							</Pagination.NextTrigger>
+						</ButtonGroup>
+					</Pagination.Root>
+				</HStack>
+			)}
+		</>
+	);
 
 	return (
 		<VStack w="full" gap="1em" data-testid={`component_refine-table-${id}`}>
 			{filters && <Filters reactTable={reactTable} filterOptions={filters} />}
-			<Card.Root w="full">
-				{renderCardHeader && (
-					<Card.Header>
-						<HStack w="full" justifyContent="space-between">
-							<RenderTitle />
-							<ActionSection actions={actions} />
-						</HStack>
-						<Separator w="full" colorPalette="teal" />
-					</Card.Header>
-				)}
-				<Card.Body>
-					<ChakraTable.ScrollArea position="relative" w="full" minH="200px">
-						{(tableConfig.isLoading || tableConfig.isFetching) && (
-							<LoadingState />
-						)}
-						<ChakraTable.Root
-							data-testid={`component_table-${id}`}
-							variant="outline"
-							w="full"
-							interactive
-							{...chakra?.tableRootProps}
-						>
-							<ChakraTable.Header
-								bgColor="white"
-								_dark={{ bgColor: "teal.100" }}
-							>
-								{headerGroups.map((headerGroup) => {
-									return (
-										<ChakraTable.Row
-											key={headerGroup.id}
-											id={headerGroup.id}
-											data-testid={`table-header_row_${headerGroup.id}`}
-										>
-											{headerGroup.headers.map((header) => {
-												return (
-													<ChakraTable.ColumnHeader
-														key={header.id}
-														id={header.id}
-														minW={header.column.columnDef.minSize}
-														maxW={header.column.columnDef.maxSize}
-														w={header.column.columnDef.size}
-														bg="teal.100"
-														color="teal.900"
-														borderColor="gray.200"
-														data-testid={`table-header_${header.column.id}`}
-														_dark={{
-															bg: "gray.900",
-															color: "white",
-														}}
-													>
-														<HStack justifyContent="space-between">
-															<Text
-																w="full"
-																textAlign={
-																	(header.column.columnDef as ExtendedColumnDef)
-																		.textAlign ?? "left"
-																}
-																data-testid={`text_${header.column.id}`}
-															>
-																{flexRender(
-																	header.column.columnDef.header,
-																	header.getContext(),
-																)}
-															</Text>
-															<ColumnSorter column={header.column} />
-														</HStack>
-													</ChakraTable.ColumnHeader>
-												);
-											})}
-										</ChakraTable.Row>
-									);
-								})}
-							</ChakraTable.Header>
-
-							<ChakraTable.Body position="relative">
-								{tableConfig.isDataEmpty && (
-									<ChakraTable.Row
-										id={`empty-state-row`}
-										data-testid={`table-body-row_empty-state-row`}
-									>
-										<ChakraTable.Cell
-											colSpan={headerGroups[0]?.headers.length || 1}
-											textAlign="center"
-										>
-											<EmptyStateComponent />
-										</ChakraTable.Cell>
-									</ChakraTable.Row>
-								)}
-								{tableConfig.isDataExist &&
-									rowData.map((row) => {
-										return (
-											<ChakraTable.Row
-												key={row.id}
-												id={row.id}
-												data-testid={`table-body-row_${row.id}`}
-											>
-												{row.getVisibleCells().map((cell) => {
-													return (
-														<ChakraTable.Cell
-															color="blackAlpha.800"
-															_dark={{ color: "white" }}
-															key={cell.id}
-															id={cell.id}
-															data-testid={`table-body-row_${cell.id}`}
-														>
-															<CellRender cell={cell} />
-														</ChakraTable.Cell>
-													);
-												})}
-											</ChakraTable.Row>
-										);
-									})}
-							</ChakraTable.Body>
-						</ChakraTable.Root>
-					</ChakraTable.ScrollArea>
-					<HStack w="full" mt="1em" justifyContent="space-between">
-						<Box />
-						<Pagination.Root
-							count={tableConfig.total}
-							pageSize={tableConfig.pageSize}
-							page={tableConfig.current}
-						>
-							<ButtonGroup attached variant="ghost" size="sm" wrap="wrap">
-								<Pagination.PrevTrigger asChild>
-									<IconButton
-										data-testid={`btn_prev-pagination-table-${id}`}
-										onClick={() =>
-											tableConfig.setCurrent(tableConfig.current - 1)
-										}
-									>
-										<ChevronLeft />
-									</IconButton>
-								</Pagination.PrevTrigger>
-
-								<Pagination.Items
-									render={(page) => (
-										<IconButton
-											data-testid={`btn_current-pagination-${id}-${page.value}`}
-											variant={{ base: "ghost", _selected: "outline" }}
-											onClick={() => tableConfig.setCurrent(page.value)}
-										>
-											{page.value}
-										</IconButton>
-									)}
-								/>
-
-								<Pagination.NextTrigger asChild>
-									<IconButton
-										data-testid={`btn_next-pagination-table-${id}`}
-										onClick={() =>
-											tableConfig.setCurrent(tableConfig.current + 1)
-										}
-									>
-										<ChevronRight />
-									</IconButton>
-								</Pagination.NextTrigger>
-							</ButtonGroup>
-						</Pagination.Root>
-					</HStack>
-				</Card.Body>
-			</Card.Root>
+			{isPlain ? (
+				<VStack w="full" gap="1em" alignItems="stretch">
+					{header}
+					<Box borderWidth="1px" rounded="xl" overflow="hidden">
+						{content}
+					</Box>
+				</VStack>
+			) : (
+				<Card.Root w="full">
+					{renderCardHeader && <Card.Header>{header}</Card.Header>}
+					<Card.Body>{content}</Card.Body>
+				</Card.Root>
+			)}
 		</VStack>
 	);
 }

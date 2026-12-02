@@ -36,7 +36,11 @@ export type UseSSEventStreamProps<
 > = {
 	dataProviderName?: keyof DataProviders;
 	resource: ExtractResourceKeys<DataProviders[keyof DataProviders]>;
-	meta?: StreamMetaQuery;
+	/**
+	 * Meta sent with the stream request. Pass a function to compute it when the stream starts,
+	 * e.g. to read the latest state instead of the value of the render that created the hook.
+	 */
+	meta?: StreamMetaQuery | (() => StreamMetaQuery);
 	/**
 	 * Map of SSE event name → handler.
 	 * The raw `data:` field is JSON-parsed before calling the handler;
@@ -45,7 +49,7 @@ export type UseSSEventStreamProps<
 	events?: SSEventHandlers<TEventMap>;
 } & Omit<
 	UseMutationOptions<void, TError, TVariables, TOnMutateResult>,
-	"mutationFn"
+	"mutationFn" | "meta"
 >;
 
 export type UseSSEventStreamReturnType<
@@ -196,7 +200,10 @@ export function useSSEventStream<
 				const { data: stream } = await provider.stream({
 					resource: resource as any,
 					variables: variables as Record<string, unknown>,
-					meta: { ...meta, signal: controller.signal },
+					meta: {
+						...(typeof meta === "function" ? meta() : meta),
+						signal: controller.signal,
+					},
 				});
 
 				if (!stream) {

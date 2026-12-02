@@ -6,10 +6,10 @@ import type {
 	SelectValueChangeDetails,
 	TableRootProps,
 } from "@chakra-ui/react";
-import type { Column, Table } from "@tanstack/react-table";
+import type { Column, ReactTable } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import type { z } from "zod";
-import type { UseTableReturnType } from "@/hooks/useTable";
+import type { AppTableFeatures, UseTableReturnType } from "@/hooks/useTable";
 import type { ResponseMetadata } from "@/providers/data/type";
 import type { BaseRecord, BaseSelectOptions } from "@/types";
 
@@ -17,8 +17,10 @@ export type TablesProps<T extends BaseRecord = BaseRecord> = {
 	name?: string;
 } & UseTableReturnType<T>;
 
+// `variant` "default" is the teal card; "plain" is a bordered, muted table without the card. `hidePagination` hides the
+// pagination controls (e.g. a short static table)
 export type TableProps<T extends BaseRecord = BaseRecord> = {
-	reactTable: Table<T>;
+	reactTable: ReactTable<AppTableFeatures, T>;
 	core?: UseTableReturnType<T>["core"];
 	id?: string;
 	Title?: string | ReactNode | (() => ReactNode);
@@ -28,6 +30,8 @@ export type TableProps<T extends BaseRecord = BaseRecord> = {
 	chakra?: {
 		tableRootProps?: TableRootProps;
 	};
+	variant?: "default" | "plain";
+	hidePagination?: boolean;
 };
 
 export type TableFilter = {
@@ -48,7 +52,7 @@ export type TableActions = {
 
 export type ColumnButtonProps = {
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	column: Column<any, any>;
+	column: Column<AppTableFeatures, any, any>;
 };
 
 export type PaginationProps = {

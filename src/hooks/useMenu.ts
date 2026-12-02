@@ -1,6 +1,7 @@
 import { useLocation, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
+import type { AppPermission } from "@/configs/permissions";
 import { useResourceContext } from "@/contexts/resource-provider/context";
 import type { MenuProvider } from "@/providers/menus/type";
 
@@ -8,7 +9,7 @@ export type MenuItem = {
 	name: string;
 	key: string;
 	label: string;
-	permissions: string[];
+	permissions: AppPermission[];
 	meta?: MenuProvider["meta"];
 	icon?: ReactNode;
 	path: string | false;
