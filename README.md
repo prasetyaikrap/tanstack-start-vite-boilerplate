@@ -111,17 +111,21 @@ Set them in a `.env` file (all are optional). All variables are read in `src/con
 
 ## Architecture
 
-Providers are created once in `src/providers/tanstack-query/root-provider.tsx`, passed through the **router context**, and exposed to components by `ResourceProvider`:
+The **router context** (`src/providers/tanstack-query/root-provider.tsx`, extended by routes' `beforeLoad`) carries request state: `queryClient`, `authState` (set by the `_app` layout route) and `rbacScope` (set by each route). `ResourceProvider` (`src/contexts/resource-provider`, mounted in `app-providers.tsx`) reads that context and exposes the providers to components through `useResourceContext()`:
 
 ```
-router context ─► authProvider    login / check / logout
-               ─► dataProviders   one per backend API (auth, default, ...)
-               ─► rbacProvider    permission checks
-               ─► menuProvider    sidebar menu
-               ─► queryClient     TanStack Query (shared with SSR)
+router context (queryClient, authState, rbacScope)
+        │
+        ▼
+ResourceProvider ─► authProvider    AuthProvider blueprint (login / check / logout / getIdentity ...)
+                 ─► dataProvider    dataProviders from src/providers/data (auth, default, showcase, ...)
+                 ─► rbacProvider    RBACProvider for authState.user in the current rbacScope
+                 ─► menuProvider    menus passed in by app-providers.tsx
 ```
 
-Components never call `fetch` directly — they use the data hooks, which call a data provider, which calls a typed `RestClient`.
+Components reach them through hooks: `useAuthProvider`, `usePermission`, `useMenu`, `useUserIdentity`, and the data hooks.
+
+Components never call `fetch` directly. They use the data hooks, which call a data provider, which calls a typed `RestClient`.
 
 ```
 component ─► useList / useOne / useCreate / ... ─► dataProviders[name] ─► RestClient ─► API
@@ -225,6 +229,16 @@ const createOrder = useCreate({
 | `useSSEventStream` | Server-Sent Event streams (e.g. LLM responses) |
 
 `dataProviderName` defaults to `"default"`.
+
+### 4. Refresh after a change
+
+Query keys start with the hook name and `{ resource }`, so every query of a resource can be refreshed at once (`src/utils/queries.ts`):
+
+```ts
+await invalidateResources(queryClient, ["orderList", "orderDetail"]);
+// When a route loader reads the data with ensureQueryData, also re-run the loaders:
+await refreshResources(queryClient, router, ["orderDetail"]);
+```
 
 ## Authentication
 
@@ -385,6 +399,57 @@ See `src/routes/_app/` for a working demo.
 
 The sidebar menu is defined in `src/providers/menus/index.tsx` and passed to `ResourceProvider` as `menuProvider` in `app-providers.tsx`. A route picks its menu group with `staticData: { appGroup }` and its page shell with `staticData: { layout: "default" | "fullscreen" }` (`useAppGroup`, `useRouteLayout`).
 
+## Pages & Layouts
+
+- **Router defaults** (`src/router.tsx`): a route that takes more than 200 ms to load shows `PageSkeleton` (for at least 300 ms, so it doesn't flash). `NavigationProgress` shows a thin bar at the top while the router loads. Both are mounted globally.
+- **Page shell**: build pages with `PageLayout` (title, subtitle, actions, `loading`) and group content with `PageSection` (titled card with description and actions). A route under `_app` renders inside `AdminLayout`; `staticData: { layout: "fullscreen" }` renders it alone (`useRouteLayout`).
+- `UnauthorizedLayout` takes a `homePath` for its back button. `LoadingGridCard` is a skeleton grid for card lists.
+
+## Components
+
+Check these before writing a new component.
+
+| Folder | What's there |
+|---|---|
+| `components/ui/` | `SearchInput` (debounced, clearable), `ConfirmDialog`, `FilterChips`, `MarkdownPreview`, `Prose`, `RichTextEditor`, `EmptyStateComponent`, `Avatar`, `Tag`, `Tooltip`, `toaster`, `FileUploadBtn`, `LanguageSelector`, `LoadingScreen`, `NotFoundLayout`, `PortalWrapper`, color mode |
+| `components/forms/` | React Hook Form fields: `FormInput` (with `transform`, e.g. uppercase), `FormTextArea`, `FormNumber`, `FormSelect`, `FormCombobox`, `FormCheckbox`, `FormDaypicker`, `FormRichText` (HTML or Markdown value). Shared props in `forms/types.ts` |
+| `components/table/` | `Table` with `useTable` (`variant="default" \| "plain"`, `hidePagination`), `Filters`, `TableFilterChips` (quick filter chips for one column), sorter, actions |
+| `components/cell/` | Table cells: `TextCell`, `NumberCell`, `DateCell`, `RelativeTimeCell`, `FileSizeCell`, `BadgeCell`, `LinkCell`, `UserCell`, `ActionsCell` (⋮ menu, items hidden by permission) |
+| `components/layouts/` | `AdminLayout`, `PageLayout`, `PageSection`, `PageSkeleton`, `NavigationProgress`, `HasPermission`, `CanAccess`, `Authenticated`, `UnauthorizedLayout` |
+
+## Hooks & Utilities
+
+Besides the data hooks:
+
+| Hook | Use for |
+|---|---|
+| `useRouteLayout` / `useAppGroup` | The current route's `staticData.layout` / `staticData.appGroup` (deepest match wins) |
+| `useInView` | Reveal-on-scroll; true at once with reduced motion or no IntersectionObserver |
+| `useRevealedText` | Show streamed text at a steady pace (e.g. an LLM reply) |
+| `useImage` / `loadImage` | Load an image once per `src`, shared; optional `resolve` for non-URL sources |
+| `useBlobUrl` | Object URL for a blob fetched with auth headers, revoked automatically |
+| `useClipboardEvents` | Window copy / cut / paste handlers that skip fields |
+| `useRefsState` | Several element refs by key, as state |
+| `useResizeObserver`, `useIsFirstRender`, `useSidebarCollapse` | Element size, first render, admin sidebar state |
+
+| Utility | Contents |
+|---|---|
+| `utils/general.ts` | `debounce`, `copyText` (with fallback), `formatDate`, `formatRelativeTime`, `formatFileSize`, `isImageMimeType`, `isPreviewableMimeType`, `prefersReducedMotion`, `IntlNumberFormat`, `downloadBlobFile`, `convertToSlug` |
+| `utils/api-error.ts` | `showErrorToast`, `getErrorReference` |
+| `utils/queries.ts` | `invalidateResources`, `refreshResources` |
+| `utils/autosave.ts` | `createAutosave`: debounced, one-at-a-time autosave queue with retry and conflict stop (no React) |
+| `utils/text-diff.ts` | `diffText`, `summarizeDiff`, `hasChanges`: line diff for "what changed" views |
+| `utils/keyboard.ts` | `isTyping(target)`: skip keyboard shortcuts while the user types |
+| `utils/server-actions.ts` | Server functions: `setCookies`, `getCookies`, `deleteCookies`, `getLinkMetadata` |
+| `utils/link-metadata.server.ts` + `network-address.ts` | Server-only link preview fetch with SSRF guards (http/https only, private IPs blocked on every redirect, size and time caps). Open to signed-out users by design: it only reads public pages |
+
+## Testing
+
+- Vitest with jsdom; tests live next to the code as `*.test.ts(x)` (`bun run test`).
+- `vitest.config.ts` is separate from `vite.config.ts` on purpose: the TanStack Start / Nitro plugins load a second copy of React in tests.
+- Render components that use Chakra with `renderWithChakra` (`src/test/render.tsx`); pass `ChakraWrapper` as the `wrapper` of `renderHook`.
+- `src/test/setup.ts` cleans up after each test.
+
 ## Internationalization
 
 Translations live in `public/locales/<lang>/common.json` and are loaded over HTTP from `VITE_APP_HOST`. Supported languages are `en` (fallback) and `id`; the browser language is detected automatically. Use the `useTranslation` hook in components.
@@ -450,6 +515,7 @@ The backend's CORS configuration must allow these headers and expose `X-Request-
 - Biome formats with tabs and sorts imports — run `bun run check` before committing.
 - Import from `src` with the `@/` alias.
 - Multi-word file names use kebab-case (`form-input.tsx`, `auth-provider.ts`); hooks use `useSomething.ts`.
+- AI coding agents: see [`instruction.md`](instruction.md) for the rules to follow in this codebase.
 
 ## Author
 

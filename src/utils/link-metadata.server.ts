@@ -8,10 +8,8 @@ import { isBlockedAddress } from "./network-address";
 // Reads the title and description of a web page, for link previews. It runs on the server (the browser
 // can't read another site's page: CORS), and metadata-scraper is a Node package.
 //
-// The server opens an address a user typed, so it is guarded against being pointed at the internal network (SSRF):
-//   - only a signed-in user may ask (an access or a refresh token cookie is there), so the server isn't an open
-//     fetcher for anyone. The cookies are only looked for: they are never read, checked or sent to the address, which
-//     is another site's and must never see them
+// It needs no sign-in: it only reads public pages and sends no cookies. The server opens an address a user typed, so it
+// is guarded against being pointed at the internal network (SSRF):
 //   - only http and https; an address that is, or resolves to, a private, loopback or link-local IP is refused. The
 //     host is resolved and checked before each connection, and again on every redirect. (A DNS answer that changes
 //     between that check and the connection is not caught: pinning the checked IP breaks HTTPS under Bun)
